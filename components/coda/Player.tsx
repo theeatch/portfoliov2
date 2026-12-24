@@ -59,6 +59,7 @@ const Player = () => {
   const [lengths, setLengths] = useState<Record<string, number>>({});
 
   const track = recordings[index] as Recording | undefined;
+  const length = duration || (track ? lengths[track.id] ?? 0 : 0);
   const count = recordings.length;
 
   // read every file's length up front (metadata only: a few KB each)
@@ -172,8 +173,95 @@ const Player = () => {
     };
   }, [track, toggle, step]);
 
+  /* the transport: on phones and tablets it is a bar pinned to the foot of the
+     screen (with the piece's name, since the plate scrolls away); from lg up it
+     sits under the cover, inside the one-screen layout */
+  const transport = (docked: boolean) =>
+    track && (
+    <div
+      className={cn(
+        docked
+          ? "fixed inset-x-0 bottom-0 z-30 border-t border-ink/25 bg-black/95 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md sm:px-8 lg:hidden"
+          : "hidden lg:block"
+      )}
+    >
+      <div className="mx-auto max-w-3xl lg:max-w-none">
+        {/* what is up, for the pinned bar only */}
+        <div className="mb-2.5 flex items-center gap-3 lg:hidden">
+          {track.cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={track.cover} alt="" className="h-9 w-9 shrink-0 border border-ink/30 object-cover" />
+          ) : (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-ink/30">
+              <CodaSign className="h-4 w-4 opacity-50" />
+            </span>
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-display text-[14px] leading-tight tracking-[0.06em]">{track.title}</span>
+            <span className="block truncate text-xs italic text-ink/60">{label(track)}</span>
+          </span>
+          <span className="shrink-0 font-display text-[11px] tracking-[0.1em] text-ink/60">
+            {fmt(time)} / {fmt(length || undefined)}
+          </span>
+        </div>
+
+        <Timeline time={time} duration={length} onSeek={seekTo} className="h-9 sm:h-11 lg:h-14" />
+
+        <div className="mt-2 hidden items-center justify-between font-display text-[12px] tracking-[0.12em] text-ink/60 lg:flex">
+          <span>{fmt(time)}</span>
+          <span>{fmt(length || undefined)}</span>
+        </div>
+
+        <div className="mt-3 flex items-center gap-2.5 sm:gap-3 lg:mt-4">
+          <TransportKey label="Previous" onClick={() => step(-1)}>
+            <FaBackwardStep className="h-3.5 w-3.5" />
+          </TransportKey>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={playing ? "Pause" : "Play"}
+            className="inline-flex h-11 flex-1 items-center justify-center gap-3 border border-b-[4px] border-ink bg-[rgb(var(--key-white))] font-display text-[12px] tracking-[0.12em] text-[rgb(var(--key-black))] transition-[transform,background-color,border-width] duration-150 hover:bg-[rgb(var(--key-white-hover))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink active:translate-y-[3px] active:border-b sm:text-[13px] lg:h-12"
+          >
+            {playing ? <FaPause className="h-3.5 w-3.5" /> : <FaPlay className="h-3.5 w-3.5" />}
+            {playing ? "PAUSE" : "PLAY"}
+          </button>
+          <TransportKey label="Next" onClick={() => step(1)}>
+            <FaForwardStep className="h-3.5 w-3.5" />
+          </TransportKey>
+
+          {/* phones and tablets have their own volume keys (and iOS ignores this one) */}
+          <div className="ml-3 hidden items-center gap-3 xl:flex">
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              aria-label={muted ? "Unmute" : "Mute"}
+              className="text-ink/70 transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none"
+            >
+              {muted || volume === 0 ? <FaVolumeXmark className="h-4 w-4" /> : <FaVolumeHigh className="h-4 w-4" />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={muted ? 0 : volume}
+              onChange={(e) => {
+                setVolume(Number(e.target.value));
+                setMuted(false);
+              }}
+              aria-label="Volume"
+              className="coda-range w-24"
+              style={{ "--v": `${(muted ? 0 : volume) * 100}%` } as React.CSSProperties}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="dark fixed inset-0 overflow-y-auto bg-black text-ink [color-scheme:dark]">
+    // below lg the page scrolls; from lg up it is exactly one screen, and only the programme scrolls
+    <div className="coda-root dark fixed inset-0 overflow-y-auto bg-black text-ink [color-scheme:dark] lg:overflow-hidden">
       {track && (
         <audio
           ref={audioRef}
@@ -193,232 +281,203 @@ const Player = () => {
         />
       )}
 
-      <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col px-5 pb-16 pt-8 sm:px-10">
-        <motion.nav {...rise(0, -10)} className="flex items-center justify-between">
+      {transport(true)}
+
+      <div
+        className={cn(
+          "mx-auto flex min-h-full w-full max-w-7xl flex-col px-4 pt-5 sm:px-8 sm:pt-7 lg:h-full lg:px-10 lg:pb-6 lg:pt-6",
+          // room for the pinned transport bar
+          track ? "pb-48 sm:pb-52" : "pb-10"
+        )}
+      >
+        <motion.nav {...rise(0, -10)} className="flex shrink-0 items-center justify-between">
           <a
             href="/#contact"
-            className="group inline-flex items-center gap-2.5 font-display text-[12px] tracking-[0.14em] text-ink/70 transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none"
+            className="group inline-flex items-center gap-2.5 py-2 font-display text-[11px] tracking-[0.14em] text-ink/70 transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none sm:text-[12px]"
           >
             <FaArrowLeft className="h-3 w-3 transition-transform group-hover:-translate-x-0.5" />
             BACK TO FINE
           </a>
-          <CodaSign className="h-7 w-7 text-ink/60" />
+          <CodaSign className="h-6 w-6 text-ink/60 sm:h-7 sm:w-7" />
         </motion.nav>
 
         {/* the head of the page, set like SectionHeading */}
-        <header className="relative mt-14 max-w-3xl pl-7 sm:pl-9">
-          <span aria-hidden className="absolute inset-y-0 left-0 w-[6px] bg-ink" />
-          <span aria-hidden className="absolute inset-y-0 left-[12px] w-px bg-ink" />
-          <motion.p {...rise(1)} className="eyebrow">
+        <header className="relative mt-6 max-w-3xl shrink-0 pl-6 sm:mt-10 sm:pl-9 lg:mt-6">
+          <span aria-hidden className="absolute inset-y-0 left-0 w-[5px] bg-ink sm:w-[6px]" />
+          <span aria-hidden className="absolute inset-y-0 left-[10px] w-px bg-ink sm:left-[12px]" />
+          <motion.p {...rise(1)} className="eyebrow text-[0.95rem] sm:text-[1.05rem]">
             Coda · after the end
           </motion.p>
-          <motion.h1 {...rise(2)} className="heading mt-1.5">
+          <motion.h1 {...rise(2)} className="heading mt-1 lg:text-[2.3rem]">
             Things I&apos;ve <em className="text-ink/75">recorded</em>
           </motion.h1>
-          <motion.p {...rise(3)} className="mt-3 max-w-xl text-sm leading-relaxed text-white-100 md:text-base">
+          <motion.p {...rise(3)} className="coda-short-hide mt-2 max-w-xl text-sm leading-relaxed text-white-100 md:text-base">
             Covers and a few originals, played and recorded by me. Headphones help.
           </motion.p>
         </header>
 
         {!track ? (
-          <motion.div {...rise(4)} className="mt-16 border-y border-ink/35 py-16 text-center">
+          <motion.div {...rise(4)} className="mt-12 border-y border-ink/35 py-16 text-center">
             <CodaSign className="mx-auto h-12 w-12 text-ink/40" />
             <p className="mt-6 font-display text-lg tracking-[0.08em]">Tacet</p>
             <p className="mt-1 text-sm italic text-ink/60">Nothing to play yet. The tape is still rolling.</p>
           </motion.div>
         ) : (
-          <div className="mt-12 grid items-start gap-12 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-20">
+          <div className="mt-8 flex flex-col gap-10 sm:mt-10 lg:mt-7 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-14 xl:gap-20">
             {/* ---------- the plate: what is playing ---------- */}
-            <motion.section {...rise(4)} aria-label="Now playing" className="lg:sticky lg:top-8">
-              <div className="relative mx-auto aspect-square w-full max-w-sm border border-ink/40 bg-page lg:max-w-none">
-                {track.cover ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={track.id}
-                    src={track.cover}
-                    alt=""
-                    className={cn(
-                      "h-full w-full object-cover transition-[filter] duration-700",
-                      !playing && "grayscale"
+            <motion.section {...rise(4)} aria-label="Now playing" className="lg:flex lg:min-h-0 lg:flex-col lg:[container-type:size]">
+              {/* phones: cover over title; tablets: side by side; lg: the cover takes whatever height is left */}
+              <div className="flex flex-col gap-5 sm:grid sm:grid-cols-[13rem_minmax(0,1fr)] sm:items-end sm:gap-7 md:grid-cols-[15rem_minmax(0,1fr)] lg:contents">
+                <div className="lg:shrink-0">
+                  <div className="relative mx-auto aspect-square w-full max-w-[17rem] border border-ink/40 bg-page sm:mx-0 sm:max-w-none lg:w-[min(100cqw,calc(100cqh-var(--coda-reserve)))]">
+                    {track.cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={track.id}
+                        src={track.cover}
+                        alt=""
+                        className={cn(
+                          "h-full w-full object-cover transition-[filter] duration-700",
+                          !playing && "grayscale"
+                        )}
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-5 p-6 text-center">
+                        <CodaSign className="h-12 w-12 text-ink/35" />
+                        <span className="font-display text-lg tracking-[0.08em] sm:text-xl">{track.title}</span>
+                      </div>
                     )}
-                  />
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-5 p-8 text-center">
-                    <CodaSign className="h-14 w-14 text-ink/35" />
-                    <span className="font-display text-xl tracking-[0.08em] sm:text-2xl">{track.title}</span>
+                    <span className="absolute left-0 top-0 bg-black px-2.5 py-1 font-display text-[10px] tracking-[0.16em] text-ink/80 sm:px-3 sm:py-1.5 sm:text-[11px]">
+                      {String(index + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
+                    </span>
+                    {track.cover && track.coverSource && (
+                      <a
+                        href={track.coverSource}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Source of the cover image for ${track.title}`}
+                        className="absolute bottom-0 right-0 inline-flex items-center gap-1.5 bg-black px-2.5 py-1 font-display text-[10px] tracking-[0.16em] text-ink/70 transition-colors hover:bg-ink hover:text-page focus-visible:bg-ink focus-visible:text-page focus-visible:outline-none sm:px-3 sm:py-1.5 sm:text-[11px]"
+                      >
+                        IMAGE
+                        <FaArrowUpRightFromSquare className="h-2.5 w-2.5" />
+                      </a>
+                    )}
                   </div>
-                )}
-                <span className="absolute left-0 top-0 bg-black px-3 py-1.5 font-display text-[11px] tracking-[0.16em] text-ink/80">
-                  {String(index + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
-                </span>
-                {track.cover && track.coverSource && (
-                  <a
-                    href={track.coverSource}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`Source of the cover image for ${track.title}`}
-                    className="group absolute bottom-0 right-0 inline-flex items-center gap-1.5 bg-black px-3 py-1.5 font-display text-[11px] tracking-[0.16em] text-ink/70 transition-colors hover:bg-ink hover:text-page focus-visible:bg-ink focus-visible:text-page focus-visible:outline-none"
-                  >
-                    IMAGE
-                    <FaArrowUpRightFromSquare className="h-2.5 w-2.5" />
-                  </a>
-                )}
+                </div>
+
+                <div className="shrink-0 text-center sm:text-left lg:mt-5">
+                  <p className="eyebrow text-[0.95rem]">
+                    {label(track)}
+                    {track.year ? ` · ${track.year}` : ""}
+                  </p>
+                  <h2 className="mt-1 font-display text-2xl leading-tight tracking-[0.05em] sm:text-3xl lg:text-[1.75rem]">
+                    {track.title}
+                  </h2>
+                  {track.note && (
+                    <p className="coda-short-hide mt-2 text-sm italic leading-relaxed text-ink/65">{track.note}</p>
+                  )}
+                </div>
               </div>
 
-              <div className="mt-6">
-                <p className="eyebrow">{label(track)}{track.year ? ` · ${track.year}` : ""}</p>
-                <h2 className="mt-1 font-display text-2xl leading-tight tracking-[0.05em] sm:text-3xl">
-                  {track.title}
-                </h2>
-                {track.note && <p className="mt-2 text-sm italic text-ink/65">{track.note}</p>}
-              </div>
-
-              <Timeline time={time} duration={duration} onSeek={seekTo} />
-
-              <div className="mt-2 flex items-center justify-between font-display text-[12px] tracking-[0.12em] text-ink/60">
-                <span>{fmt(time)}</span>
-                <span>{fmt(duration || undefined)}</span>
-              </div>
-
-              <div className="mt-6 flex items-center gap-3">
-                <TransportKey label="Previous" onClick={() => step(-1)}>
-                  <FaBackwardStep className="h-3.5 w-3.5" />
-                </TransportKey>
-                <button
-                  type="button"
-                  onClick={toggle}
-                  aria-label={playing ? "Pause" : "Play"}
-                  className="inline-flex h-14 flex-1 items-center justify-center gap-3 border border-b-[4px] border-ink bg-[rgb(var(--key-white))] font-display text-[13px] tracking-[0.12em] text-[rgb(var(--key-black))] transition-[transform,background-color,border-width] duration-150 hover:bg-[rgb(var(--key-white-hover))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink active:translate-y-[3px] active:border-b"
-                >
-                  {playing ? <FaPause className="h-3.5 w-3.5" /> : <FaPlay className="h-3.5 w-3.5" />}
-                  {playing ? "PAUSE" : "PLAY"}
-                </button>
-                <TransportKey label="Next" onClick={() => step(1)}>
-                  <FaForwardStep className="h-3.5 w-3.5" />
-                </TransportKey>
-              </div>
-
-              <div className="mt-5 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setMuted((m) => !m)}
-                  aria-label={muted ? "Unmute" : "Mute"}
-                  className="text-ink/70 transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none"
-                >
-                  {muted || volume === 0 ? <FaVolumeXmark className="h-4 w-4" /> : <FaVolumeHigh className="h-4 w-4" />}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={muted ? 0 : volume}
-                  onChange={(e) => {
-                    setVolume(Number(e.target.value));
-                    setMuted(false);
-                  }}
-                  aria-label="Volume"
-                  className="coda-range w-36"
-                  style={{ "--v": `${(muted ? 0 : volume) * 100}%` } as React.CSSProperties}
-                />
-              </div>
+              <div className="shrink-0 lg:mt-auto lg:pt-5">{transport(false)}</div>
             </motion.section>
 
             {/* ---------- the programme ---------- */}
-            <section aria-label="Recordings">
-              <motion.p {...rise(5)} className="mb-4 font-display text-[12px] tracking-[0.16em] text-ink/60">
-                PROGRAMME
+            <section aria-label="Recordings" className="lg:flex lg:min-h-0 lg:flex-col">
+              <motion.p {...rise(5)} className="mb-3 shrink-0 font-display text-[11px] tracking-[0.16em] text-ink/60 sm:mb-4 sm:text-[12px]">
+                PROGRAMME · {count} {count === 1 ? "PIECE" : "PIECES"}
               </motion.p>
-              <ol className="relative">
-                <span aria-hidden className="absolute inset-y-0 left-0 z-10 w-[3px] bg-ink" />
-                <span aria-hidden className="absolute inset-y-0 right-[7px] z-10 w-px bg-ink" />
-                <span aria-hidden className="absolute inset-y-0 right-0 z-10 w-[4px] bg-ink" />
-                {recordings.map((r, i) => {
-                  const active = i === index;
-                  return (
-                    <motion.li key={r.id} {...rise(6 + i, 16)} className="border-t border-ink/35 last:border-b">
-                      <button
-                        type="button"
-                        onClick={() => choose(i)}
-                        aria-current={active ? "true" : undefined}
-                        aria-label={`${active && playing ? "Pause" : "Play"} ${r.title}`}
-                        className={cn(
-                          "group flex w-full items-center gap-4 py-4 pl-7 pr-9 text-left transition-colors focus-visible:outline-none sm:gap-5",
-                          active
-                            ? "bg-ink text-page"
-                            : "text-ink hover:bg-ink/[0.08] focus-visible:bg-ink/[0.08]"
-                        )}
-                      >
-                        <span className="flex w-6 shrink-0 justify-center font-display text-[13px] tracking-[0.08em]">
-                          {active && playing ? (
-                            <Bars />
-                          ) : (
-                            <>
-                              <span className={cn("group-hover:hidden", active ? "text-page/80" : "text-ink/55")}>
-                                {String(i + 1).padStart(2, "0")}
-                              </span>
-                              <FaPlay className="hidden h-3 w-3 group-hover:block" />
-                            </>
-                          )}
-                        </span>
-
-                        {r.cover ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={r.cover}
-                            alt=""
-                            loading="lazy"
-                            className={cn(
-                              "h-11 w-11 shrink-0 border object-cover",
-                              active ? "border-page/40" : "border-ink/30 grayscale"
-                            )}
-                          />
-                        ) : (
-                          <span
-                            className={cn(
-                              "flex h-11 w-11 shrink-0 items-center justify-center border",
-                              active ? "border-page/40" : "border-ink/30"
-                            )}
-                          >
-                            <CodaSign className="h-5 w-5 opacity-50" />
-                          </span>
-                        )}
-
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-display text-[17px] leading-tight tracking-[0.06em]">
-                            {r.title}
-                          </span>
-                          <span
-                            className={cn(
-                              "block truncate text-sm italic",
-                              active ? "text-page/75" : "text-ink/65"
-                            )}
-                          >
-                            {label(r)}
-                            {r.year ? ` · ${r.year}` : ""}
-                          </span>
-                        </span>
-
-                        <span
+              <div className="coda-scroll lg:min-h-0 lg:overflow-y-auto">
+                <ol className="relative">
+                  <span aria-hidden className="absolute inset-y-0 left-0 z-10 w-[3px] bg-ink" />
+                  <span aria-hidden className="absolute inset-y-0 right-[7px] z-10 w-px bg-ink" />
+                  <span aria-hidden className="absolute inset-y-0 right-0 z-10 w-[4px] bg-ink" />
+                  {recordings.map((r, i) => {
+                    const active = i === index;
+                    return (
+                      <motion.li key={r.id} {...rise(6 + i, 16)} className="border-t border-ink/35 last:border-b">
+                        <button
+                          type="button"
+                          onClick={() => choose(i)}
+                          aria-current={active ? "true" : undefined}
+                          aria-label={`${active && playing ? "Pause" : "Play"} ${r.title}`}
                           className={cn(
-                            "shrink-0 font-display text-[12px] tracking-[0.1em]",
-                            active ? "text-page/80" : "text-ink/55"
+                            "group flex w-full items-center gap-3 py-3.5 pl-5 pr-7 text-left transition-colors focus-visible:outline-none sm:gap-5 sm:py-4 sm:pl-7 sm:pr-9",
+                            active
+                              ? "bg-ink text-page"
+                              : "text-ink hover:bg-ink/[0.08] focus-visible:bg-ink/[0.08]"
                           )}
                         >
-                          {fmt(lengths[r.id])}
-                        </span>
-                      </button>
-                    </motion.li>
-                  );
-                })}
-              </ol>
+                          <span className="flex w-5 shrink-0 justify-center font-display text-[12px] tracking-[0.08em] sm:w-6 sm:text-[13px]">
+                            {active && playing ? (
+                              <Bars />
+                            ) : (
+                              <>
+                                <span className={cn("[@media(hover:hover)]:group-hover:hidden", active ? "text-page/80" : "text-ink/55")}>
+                                  {String(i + 1).padStart(2, "0")}
+                                </span>
+                                <FaPlay className="hidden h-3 w-3 [@media(hover:hover)]:group-hover:block" />
+                              </>
+                            )}
+                          </span>
+
+                          {r.cover ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={r.cover}
+                              alt=""
+                              loading="lazy"
+                              className={cn(
+                                "h-10 w-10 shrink-0 border object-cover sm:h-11 sm:w-11",
+                                active ? "border-page/40" : "border-ink/30 grayscale"
+                              )}
+                            />
+                          ) : (
+                            <span
+                              className={cn(
+                                "flex h-10 w-10 shrink-0 items-center justify-center border sm:h-11 sm:w-11",
+                                active ? "border-page/40" : "border-ink/30"
+                              )}
+                            >
+                              <CodaSign className="h-5 w-5 opacity-50" />
+                            </span>
+                          )}
+
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-display text-[15px] leading-tight tracking-[0.05em] sm:text-[17px]">
+                              {r.title}
+                            </span>
+                            <span
+                              className={cn(
+                                "block truncate text-[13px] italic sm:text-sm",
+                                active ? "text-page/75" : "text-ink/65"
+                              )}
+                            >
+                              {label(r)}
+                              {r.year ? ` · ${r.year}` : ""}
+                            </span>
+                          </span>
+
+                          <span
+                            className={cn(
+                              "shrink-0 font-display text-[11px] tracking-[0.1em] sm:text-[12px]",
+                              active ? "text-page/80" : "text-ink/55"
+                            )}
+                          >
+                            {fmt(lengths[r.id])}
+                          </span>
+                        </button>
+                      </motion.li>
+                    );
+                  })}
+                </ol>
+              </div>
+              <p className="mt-10 shrink-0 text-center text-sm text-white-100 lg:mt-auto lg:pt-6 lg:text-right">
+                © {new Date().getFullYear()} Dhruv Negi - <em className="italic">al coda</em>
+              </p>
             </section>
           </div>
         )}
-
-        <p className="mt-auto pt-20 text-center text-sm text-white-100">
-          © {new Date().getFullYear()} Dhruv Negi - <em className="italic">al coda</em>
-        </p>
       </div>
     </div>
   );
@@ -440,7 +499,7 @@ const TransportKey = ({
     type="button"
     onClick={onClick}
     aria-label={label}
-    className="inline-flex h-14 w-14 shrink-0 items-center justify-center border border-b-[4px] border-ink/50 bg-[rgb(var(--key-black))] text-[rgb(var(--key-white))] transition-[transform,background-color,border-width] duration-150 hover:bg-[rgb(var(--key-black-down))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink active:translate-y-[3px] active:border-b"
+    className="inline-flex h-11 w-12 shrink-0 items-center justify-center border border-b-[4px] border-ink/50 lg:h-12 lg:w-14 bg-[rgb(var(--key-black))] text-[rgb(var(--key-white))] transition-[transform,background-color,border-width] duration-150 hover:bg-[rgb(var(--key-black-down))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink active:translate-y-[3px] active:border-b"
   >
     {children}
   </button>
@@ -459,10 +518,12 @@ const Timeline = ({
   time,
   duration,
   onSeek,
+  className,
 }: {
   time: number;
   duration: number;
   onSeek: (t: number) => void;
+  className?: string;
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const p = duration > 0 ? Math.min(1, time / duration) : 0;
@@ -500,7 +561,10 @@ const Timeline = ({
         else return;
         e.preventDefault();
       }}
-      className="relative mt-7 flex h-16 cursor-pointer touch-none select-none border border-ink/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+      className={cn(
+        "relative flex cursor-pointer touch-none select-none border border-ink/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink",
+        className
+      )}
     >
       {Array.from({ length: WHITES }, (_, i) => (
         <span

@@ -464,6 +464,25 @@
   border: 1px solid rgb(var(--ink));
   border-radius: 0;
 }
+/* from lg up the cover is as large as the plate's column allows once the title
+   and the transport under it have their room (this reserve) */
+:root {
+  --coda-reserve: 19rem;
+}
+/* Sentry's "Report a Bug" button would sit on the transport (it is pinned bottom-left
+   below lg, exactly where the Previous key is): the coda goes without it */
+body:has(.coda-root) #sentry-feedback {
+  display: none;
+}
+/* on a wide but short screen (a laptop) the one-screen layout drops its prose first */
+@media (min-width: 1024px) and (max-height: 760px) {
+  :root {
+    --coda-reserve: 15.5rem;
+  }
+  .coda-short-hide {
+    display: none;
+  }
+}
 .coda-bars > span {
   width: 3px;
   height: 100%;
