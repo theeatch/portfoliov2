@@ -89,7 +89,14 @@ const Contact = () => {
 
         <div className="lg:grow lg:basis-0">
           <motion.p {...rise(9, 8)} className="mt-16 text-center text-sm text-white-100">
-            © {new Date().getFullYear()} Dhruv Negi - <em className="italic">fine</em>
+            © {new Date().getFullYear()} Dhruv Negi - {/* the hidden door: after fine comes the coda (/coda, my recordings) */}
+            <a
+              href="/coda"
+              title="…but there's a coda"
+              className="italic underline decoration-transparent decoration-1 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink/60 focus-visible:text-ink focus-visible:decoration-ink/60 focus-visible:outline-none"
+            >
+              fine
+            </a>
           </motion.p>
         </div>
       </div>

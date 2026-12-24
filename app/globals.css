@@ -431,6 +431,59 @@
   }
 }
 
+/* ---------- the coda (components/coda) ---------- */
+/* volume: a hairline filled up to the level, with a square ivory key for a thumb */
+.coda-range {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 14px;
+  background: linear-gradient(
+      to right,
+      rgb(var(--ink)) 0 var(--v, 50%),
+      rgb(var(--ink) / 0.25) var(--v, 50%) 100%
+    )
+    center / 100% 2px no-repeat;
+  cursor: pointer;
+}
+.coda-range:focus-visible {
+  outline: 2px solid rgb(var(--ink));
+  outline-offset: 4px;
+}
+.coda-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px;
+  height: 14px;
+  background: rgb(var(--key-white));
+  border: 1px solid rgb(var(--ink));
+  border-radius: 0;
+}
+.coda-range::-moz-range-thumb {
+  width: 10px;
+  height: 14px;
+  background: rgb(var(--key-white));
+  border: 1px solid rgb(var(--ink));
+  border-radius: 0;
+}
+.coda-bars > span {
+  width: 3px;
+  height: 100%;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: coda-bar 0.9s ease-in-out infinite alternate;
+}
+.coda-bars > span:nth-child(2) {
+  animation-delay: -0.45s;
+  animation-duration: 0.7s;
+}
+.coda-bars > span:nth-child(3) {
+  animation-delay: -0.2s;
+  animation-duration: 1.1s;
+}
+@keyframes coda-bar {
+  from { transform: scaleY(0.2); }
+  to { transform: scaleY(1); }
+}
+
 @keyframes note-on {
   0% { transform: scale(1); opacity: 0.85; }
   35% { transform: scale(1.35); opacity: 1; }
